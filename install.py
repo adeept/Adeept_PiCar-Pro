@@ -170,7 +170,7 @@ def install_requirements(config):
     #     pip_packages += requirements.get("pip_rpi5", [])
 
     if pip_packages:
-        privileged_command([sys.executable, "-m", "pip", "install", "--break-system-packages"] + pip_packages)
+        privileged_command([sys.executable, "-m", "pip", "install", "--break-system-packages", "--resume-retries", "3"] + pip_packages)
 
 
 def install_service_file(service_name, content):

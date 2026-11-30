@@ -6,7 +6,7 @@ Adeept PiCar-Pro is an open source intelligent robotics product for artificial i
 
 ### 1. Download
 ```bash
-sudo git clone https://github.com/adeept/Adeept_PiCar-Pro.git
+sudo git clone -b refactor https://github.com/adeept/Adeept_PiCar-Pro.git
 ```
 
 ### 2. Install dependencies and set up the service

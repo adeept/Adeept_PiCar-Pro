@@ -110,7 +110,6 @@ Leave `--host` off and type the IP in the window instead; press Enter or click *
 | `web_client.py` | web-mode desktop shell (QtWebEngine + address bar + fullscreen + JS log switch) |
 | `app_client.py` | app-mode client, transport and UI merged into one file |
 | `logo.png` | brand mark, shown in the top bar and used as the window icon |
-| `app.ico` | multi-size icon generated from `logo.png`, only needed when building the exe |
 
 ## Notes and limits
 

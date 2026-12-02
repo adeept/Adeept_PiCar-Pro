@@ -113,6 +113,7 @@ flowchart TD
 | Hardware | `Server/Hardware/` | Per-device drivers: motors, servos/PCA9685, LEDs, ultrasonic, line tracking, IMU, battery, buzzer, OLED, system info. |
 | Motion | `Server/Motion/` | Servo bank, per-joint state and angle calibration (`neutral / direction / min / max`). |
 | Vision | `Server/Vision/` | Camera capture, frame processing (line tracking, color detection) and the API the Robot calls; streams frames to the web browser. |
+| Voice | `Server/Voice/` | Speech recognition based on sherpa-onnx. |
 
 The `app` and `web` command tables are kept separate under `server.modes` in `runtime.yml`, so each profile can be tuned independently.
 

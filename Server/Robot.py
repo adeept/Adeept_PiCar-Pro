@@ -66,6 +66,13 @@ class Robot:
     JOG_STEP = float(_JOG_CFG.get("step", 3.0))
     JOG_PERIOD = float(_JOG_CFG.get("period", 0.05))
 
+    # Drive-mode pitch compensation. Roll is the body pitch on this mount:
+    # uphill reaches the arm out, downhill pulls it back to hold the CoG.
+    # Arm mode never runs it, and a missing MPU6050 just means no compensation.
+    PITCH_CHANNELS, PITCH_GAIN = (2, 3), (2.0, 2.0)
+    PITCH_ENGAGE, PITCH_RELEASE, PITCH_LIMIT = 5.0, 3.0, 80.0
+    PITCH_TICK = 0.1
+
     # Servo ticker and indicator LEDs
     TICK = 0.01
     LED_LEFT, LED_RIGHT = 3, 2
@@ -140,6 +147,10 @@ class Robot:
         # Press-and-hold joint jog
         self._jog_stop = self._jog_thread = None
         self._jog_channel = None
+        # Drive-mode pitch compensation
+        self._pitch_stop = self._pitch_thread = None
+        self._pitch_armed = False
+        self._pitch_pose = {}
         # Speech
         self._speech_model = self.SPEECH_MODEL
         self._speech_device = self.SPEECH_DEVICE
@@ -177,7 +188,13 @@ class Robot:
             self._mpu6050 = MPU6050()
         except Exception as e:
             logger.warning("Failed to initialize MPU6050, Please check whether the MPU6050 is installed.")
-       
+
+        # Pitch compensation only exists when the IMU came up; without it the
+        # Drive/Arm logic is exactly the same, the arm just never moves itself.
+        if self._mpu6050 is not None:
+            self._pitch_stop = threading.Event()
+            self._pitch_thread = threading.Thread(target=self._pitch_loop, args=(self._pitch_stop,), name="robot-pitch", daemon=True)
+            self._pitch_thread.start()
         self._system_info = SystemInfo()
         self._ws2812 = WS2812(bright=128)
 
@@ -336,6 +353,38 @@ class Robot:
         for channel, joint in enumerate(self._bank.joints):
             self._bank.move_to(channel, joint.neutral)
         self._steer_offset = 0.0
+        self._pitch_pose = {}
+
+    def _pitch_loop(self, stop):
+        while not stop.wait(self.PITCH_TICK):
+            if self._closed:
+                return
+            if self._mode != "drive" or self._direction == 0:
+                continue
+            offsets = {ch: 0.0 for ch in self.PITCH_CHANNELS}
+            try:
+                roll = self._mpu6050.get_rpy_averaged()[0]
+            except Exception as exc:
+                logger.warning("MPU6050 read failed: %s", exc)
+                
+            if roll is not None:
+                tilt = abs(roll)
+                if tilt > self.PITCH_ENGAGE:
+                    self._pitch_armed = True
+                elif tilt < self.PITCH_RELEASE:
+                    self._pitch_armed = False
+                excess = max(0.0, tilt - self.PITCH_ENGAGE) if self._pitch_armed else 0.0
+                sign = 1.0 if roll < 0 else -1.0
+                offsets = {ch: max(-self.PITCH_LIMIT, min(self.PITCH_LIMIT, sign * excess * gain))
+                            for ch, gain in zip(self.PITCH_CHANNELS, self.PITCH_GAIN)}
+            self._pitch_offsets(offsets)
+
+    def _pitch_offsets(self, offsets):
+        if self._pitch_pose and all(abs(offsets[ch] - self._pitch_pose.get(ch, 0.0)) < 2 for ch in offsets):
+            return
+        self._pitch_pose = dict(offsets)
+        with self._lock:
+            self._bank.pose(offsets)
 
     def steer(self, offset, settle=True, duration=None):
         self._ensure_open()
@@ -647,6 +696,9 @@ class Robot:
         was_vision = self._mode in self.VISION_MODES
         stop, thread = self._mode_stop, self._mode_thread
         self._mode_stop = self._mode_thread = None
+        if previous == "arm":
+            with self._lock:
+                self._center_all()
         self._mode = "drive"
         if stop is not None:
             stop.set()
@@ -728,6 +780,10 @@ class Robot:
         if self._closed:
             return
         self._stop_status()
+        if self._pitch_stop is not None:
+            self._pitch_stop.set()
+        if self._pitch_thread is not None and self._pitch_thread.is_alive():
+            self._pitch_thread.join(timeout=0.5)
         self._stop_mode()
         self.jog_stop()
         self._closed = True

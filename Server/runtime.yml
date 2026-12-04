@@ -189,6 +189,13 @@ jog:
   step: 5.0
   period: 0.1
 
+# Battery voltage divider, kOhm, and ADC reference, V.
+# Robot HAT V3.4 and older: 30 / 10.
+battery:
+  r_upper: 10
+  r_lower: 10
+  adc_vref: 5.25
+
 speech:
   device: plughw:2,0
   model: Server/Voice/Mode/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20
